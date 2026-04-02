@@ -1,0 +1,18 @@
+{
+  "name": "hook-gen-mcp-server",
+  "version": "1.0.0",
+  "description": "MCP server with Brave Search and intelligent content extraction",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server-brave-search": "latest",
+    "express": "^4.18.2",
+    "axios": "^1.6.0",
+    "cheerio": "^1.0.0-rc.12",
+    "node-html-parser": "^6.1.0"
+  }
+}

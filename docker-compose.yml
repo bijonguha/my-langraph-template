@@ -1,0 +1,70 @@
+version: '3.8'
+
+services:
+  mcp-server:
+    build:
+      context: ./mcp-server
+      dockerfile: Dockerfile
+    container_name: hook-gen-mcp-server
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      PORT: 3000
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: hook-gen-app
+    ports:
+      - "8085:8085"
+    env_file:
+      - .env
+    environment:
+      PHOENIX_COLLECTOR_ENDPOINT: http://phoenix:6006/v1/traces
+      MCP_SERVER_URL: http://mcp-server:3000
+      ENABLE_PHOENIX: "true"
+    depends_on:
+      - phoenix
+      - mcp-server
+    volumes:
+      - ./src:/app/src
+      - ./static:/app/static
+      - ./main.py:/app/main.py
+    command: uvicorn main:app --host 0.0.0.0 --port 8085 --reload
+
+  phoenix:
+    image: arizephoenix/phoenix:latest
+    container_name: hook-gen-phoenix
+    environment:
+      PHOENIX_SQL_DEFAULT_CONN_STR: sqlite:////data/phoenix.db
+    volumes:
+      - phoenix_data:/data
+
+  phoenix-proxy:
+    image: nginx:latest
+    container_name: hook-gen-nginx
+    ports:
+      - "6007:6007"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./docker-entrypoint.sh:/docker-entrypoint.sh:ro
+    environment:
+      PHOENIX_AUTH_USER: ${PHOENIX_AUTH_USER:-admin}
+      PHOENIX_AUTH_PASSWORD: ${PHOENIX_AUTH_PASSWORD:-changeme}
+    depends_on:
+      - phoenix
+    entrypoint: /docker-entrypoint.sh
+    command: nginx -g "daemon off;"
+
+volumes:
+  phoenix_data:
+    driver: local
